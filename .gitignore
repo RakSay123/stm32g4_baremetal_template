@@ -21,3 +21,5 @@ Release/
 *.tmp
 *.bak
 *~
+
+/build/
