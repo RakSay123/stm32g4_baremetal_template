@@ -273,8 +273,10 @@ debug: build
 	$(OPENOCD) $(OPENOCD_FLAGS)
 
 gdb:
-	$(GDB) "$(ELF)" \
-		-ex "target extended-remote localhost:3333"
+	$(GDB) -q "$(ELF)" \
+		-ex "set pagination off" \
+		-ex "set remotetimeout 10" \
+		-ex "target extended-remote 127.0.0.1:3333"
 
 # ------------------------------------------------------------
 # Target Operations
