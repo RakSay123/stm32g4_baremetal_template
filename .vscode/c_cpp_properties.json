@@ -1,0 +1,33 @@
+{
+    "configurations": [
+        {
+            "name": "STM32G474",
+            "compilerPath": "arm-none-eabi-gcc",
+            "compilerArgs": [
+                "-mcpu=cortex-m4",
+                "-mthumb",
+                "-mfpu=fpv4-sp-d16",
+                "-mfloat-abi=hard"
+            ],
+            "includePath": [
+                "${workspaceFolder}/**",
+                "C:/STM32/Drivers/CMSIS/Include",
+                "C:/STM32/Drivers/CMSIS/Device/ST/cmsis-device-g4/Include"
+            ],
+            "defines": [
+                "DEBUG",
+                "STM32G474xx",
+                "STM32",
+                "STM32G474CEUx",
+                "STM32G4"
+            ],
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++17",
+            "intelliSenseMode": "windows-gcc-arm",
+            "browse": {
+                "limitSymbolsToIncludedHeaders": true
+            }
+        }
+    ],
+    "version": 4
+}

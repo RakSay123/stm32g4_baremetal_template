@@ -1,0 +1,45 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "STM32G474 - Build and Debug",
+            "type": "cortex-debug",
+            "request": "launch",
+
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/build/stm32g4_baremetal_template.elf",
+
+            "servertype": "openocd",
+            "device": "STM32G474CE",
+            "interface": "swd",
+
+            "configFiles": [
+                "interface/stlink.cfg",
+                "target/stm32g4x.cfg"
+            ],
+
+            "armToolchainPrefix": "arm-none-eabi",
+            "gdbPath": "arm-none-eabi-gdb",
+            "serverpath": "openocd",
+
+            "preLaunchTask": "Build Firmware",
+            "runToEntryPoint": "main",
+
+            "preLaunchCommands": [
+                "set pagination off",
+                "set remotetimeout 10"
+            ],
+
+            "svdFile": "${workspaceFolder}/DebugResources/stm32g4_svd/STM32G4_svd_V3.0/STM32G474.svd",
+
+            "liveWatch": {
+                "enabled": false,
+                "samplesPerSecond": 4
+            },
+
+            "showDevDebugOutput": "none",
+            "showDevDebugTimestamps": true,
+            "internalConsoleOptions": "openOnSessionStart"
+        }
+    ]
+}
