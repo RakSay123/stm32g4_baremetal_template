@@ -16,6 +16,8 @@ DC_MOTOR_Status_t dc_motor_set_speed(DC_MOTOR_t *motor, uint16_t speed)
 
 DC_MOTOR_Status_t dc_motor_set_direction(DC_MOTOR_t *motor, MOTOR_DRIVER_Direction_t direction)
 {
+    if (motor == NULL || (direction != MOTOR_DRIVER_FORWARD && direction != MOTOR_DRIVER_REVERSE)) return DC_MOTOR_ERR;
+    if (motor->direction_inverted) direction = direction == MOTOR_DRIVER_FORWARD ? MOTOR_DRIVER_REVERSE : MOTOR_DRIVER_FORWARD;
 	if (motor_driver_set_direction(motor->motor_driver, motor->driver_channel, direction) != MOTOR_DRIVER_OK) return DC_MOTOR_ERR;
 
 	return DC_MOTOR_OK;

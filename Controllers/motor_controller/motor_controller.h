@@ -37,6 +37,11 @@ typedef struct {
     MOTOR_CONTROLLER_Fault_t fault;
 	uint32_t direction_fault_ms;
 	uint32_t stall_fault_ms;
+
+    /* NULL preserves the original global LUT behavior. Configuration is owned
+     * by Board/device_instances.c and is not reset by controller_init(). */
+    const MOTOR_FEEDFORWARD_LUT_t *feedforward_lut;
+    bool encoder_inverted;
 } MOTOR_CONTROLLER_t;
 
 MOTOR_CONTROLLER_Status_t motor_controller_init(MOTOR_CONTROLLER_t *controller, float kp, float ki, float kd, float output_min, float output_max);

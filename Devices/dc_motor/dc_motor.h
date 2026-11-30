@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdbool.h>
 #include "motor_driver/motor_driver.h"
 
 typedef enum {
@@ -11,6 +12,8 @@ typedef enum {
 typedef struct {
 	MOTOR_DRIVER_t *motor_driver;
 	uint8_t driver_channel;
+    /* False preserves the original physical direction mapping. */
+    bool direction_inverted;
 } DC_MOTOR_t;
 
 #include "dc_motor.h"

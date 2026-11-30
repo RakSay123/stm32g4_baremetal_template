@@ -1,0 +1,4 @@
+#pragma once
+#define BOARD_FCLK_HZ 16000000U
+#define BOARD_TIM1_PSC 0U
+#define BOARD_TIM1_ARR 999U

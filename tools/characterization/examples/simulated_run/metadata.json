@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "simulated": true,
+  "complete": true,
+  "created_utc": "2026-11-30T23:32:55.269058+00:00",
+  "config": {
+    "pwm_min": 0,
+    "pwm_max": 300,
+    "pwm_step": 25,
+    "settle_ms": 1000,
+    "sample_ms": 3000,
+    "period_ms": 100,
+    "stop_ms": 700,
+    "max_rpm": 1500
+  },
+  "experiment": {
+    "loading": "SIMULATED fixed rollers; synthetic motors",
+    "supply_voltage": 6.0,
+    "notes": "",
+    "port": null,
+    "baud": 115200
+  },
+  "hardware": {
+    "protocol": 1,
+    "pwm_max": 999,
+    "cpr_left": 840,
+    "cpr_right": 840,
+    "psc": 0,
+    "arr": 999,
+    "clock_hz": 16000000,
+    "motor_inverted_left": 0,
+    "motor_inverted_right": 0,
+    "encoder_inverted_left": 0,
+    "encoder_inverted_right": 0
+  },
+  "error": null,
+  "git_revision": "b6be872a23d0540137c10433dd64fb0deb567eec",
+  "raw_sha256": {
+    "left_forward.csv": "df0b023f8584f0d725a766552a2362d62b544e8d3d101c6ee6c368637b1cc943",
+    "left_reverse.csv": "369d3ee97bfd515449c21da84ccd60fa5ee123b992778809b16beb2bfc43d7dd",
+    "right_forward.csv": "6f7c0c7967209bc479f9361d83503daa4fb65cb902ee9d3c05e64bbddc5e4453",
+    "right_reverse.csv": "1e3190ef120959c61471244867fae0324edb145d3ef6e4e45642eb45ca2a89db"
+  }
+}

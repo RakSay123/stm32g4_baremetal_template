@@ -5,6 +5,14 @@
 
 #include "app.h"
 #include "app_config.h"
+#include "systick/systick.h"
+#if APP_CHARACTERIZATION_MODE
+#include "characterization.h"
+
+void app_init(void) { characterization_init(); }
+void app_update(void) { characterization_update(systick_get_ms()); }
+
+#else
 #include "device_instances.h"
 
 #include "systick/systick.h"
@@ -311,3 +319,4 @@ void app_update(void)
 
     if (console != NULL) console_process(console);
 }
+#endif

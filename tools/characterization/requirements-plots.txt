@@ -1,0 +1,2 @@
+# Optional publication/export plotting backend. The SVG fallback needs no packages.
+matplotlib>=3.8,<4

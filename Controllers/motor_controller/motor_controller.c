@@ -4,6 +4,11 @@
 #include <stdint.h>
 #include <stddef.h>
 
+static const MOTOR_FEEDFORWARD_LUT_t *motor_controller_get_lut(const MOTOR_CONTROLLER_t *controller)
+{
+    return controller->feedforward_lut != NULL ? controller->feedforward_lut : &motor_feedforward_default_lut;
+}
+
 MOTOR_CONTROLLER_Status_t motor_controller_init(MOTOR_CONTROLLER_t *controller, float kp, float ki, float kd, float output_min, float output_max)
 {
     if (controller == NULL || controller->motor == NULL || controller->encoder == NULL) return MOTOR_CONTROLLER_ERR;
@@ -29,7 +34,7 @@ MOTOR_CONTROLLER_Status_t motor_controller_set_rpm(MOTOR_CONTROLLER_t *controlle
     if (controller->feedforward_enabled)
     {
         float ignored;
-        if (motor_feedforward_get_pwm(fabsf(target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+        if (motor_feedforward_get_pwm_from_lut(motor_controller_get_lut(controller), fabsf(target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
     }
     controller->target_rpm = target_rpm;
     return MOTOR_CONTROLLER_OK;
@@ -47,7 +52,7 @@ MOTOR_CONTROLLER_Status_t motor_controller_set_feedforward(MOTOR_CONTROLLER_t *c
     if (enabled)
     {
         float ignored;
-        if (motor_feedforward_get_pwm(fabsf(controller->target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+        if (motor_feedforward_get_pwm_from_lut(motor_controller_get_lut(controller), fabsf(controller->target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
     }
     if (controller->feedforward_enabled != enabled)
     {
@@ -65,7 +70,8 @@ MOTOR_CONTROLLER_Status_t motor_controller_update(MOTOR_CONTROLLER_t *controller
     if (!isfinite(dt_seconds) || dt_seconds <= 0.0f) return MOTOR_CONTROLLER_ERR;
 
     if (rotary_encoder_update_distance(controller->encoder) != ROTARY_ENCODER_OK || rotary_encoder_update_velocity(controller->encoder, current_ms) != ROTARY_ENCODER_OK) return MOTOR_CONTROLLER_ERR;
-    const float measured_rpm = rotary_encoder_get_rpm(controller->encoder);
+    const float raw_rpm = rotary_encoder_get_rpm(controller->encoder);
+    const float measured_rpm = controller->encoder_inverted ? -raw_rpm : raw_rpm;
 
     if (!isfinite(measured_rpm)) return MOTOR_CONTROLLER_ERR;
 
@@ -90,7 +96,7 @@ MOTOR_CONTROLLER_Status_t motor_controller_update(MOTOR_CONTROLLER_t *controller
     const MOTOR_DRIVER_Direction_t direction = reverse ? MOTOR_DRIVER_REVERSE : MOTOR_DRIVER_FORWARD;
 
     float ff_pwm = 0.0f;
-    if (controller->feedforward_enabled && motor_feedforward_get_pwm(target_speed, &ff_pwm) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+    if (controller->feedforward_enabled && motor_feedforward_get_pwm_from_lut(motor_controller_get_lut(controller), target_speed, &ff_pwm) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
 
     float combined_pwm = 0.0f;
     if (pid_update_with_bias(&controller->pid, &combined_pwm, target_speed, aligned_speed, dt_seconds, ff_pwm) != PID_OK) return MOTOR_CONTROLLER_ERR;

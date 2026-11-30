@@ -119,6 +119,8 @@ INCLUDES := $(addprefix -I,$(INCLUDE_DIRS)) \
 # ------------------------------------------------------------
 
 OPT ?= -O0
+APP_CHARACTERIZATION ?= 1
+DEFINES += -DAPP_CHARACTERIZATION_MODE=$(APP_CHARACTERIZATION)
 
 CFLAGS := $(CPU_FLAGS) \
           $(DEFINES) \

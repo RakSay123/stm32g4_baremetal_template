@@ -202,22 +202,28 @@ static MOTOR_DRIVER_t motor_driver;
 
 static DC_MOTOR_t left_motor = {
 	.motor_driver = &motor_driver,
-	.driver_channel = TB6612FNG_CHA
+	.driver_channel = TB6612FNG_CHA,
+    .direction_inverted = false
 };
 
 static DC_MOTOR_t right_motor = {
 	.motor_driver = &motor_driver,
-	.driver_channel = TB6612FNG_CHB
+	.driver_channel = TB6612FNG_CHB,
+    .direction_inverted = false
 };
 
 static MOTOR_CONTROLLER_t left_motor_controller = {
 	.encoder = &left_encoder,
 	.motor = &left_motor,
+    .feedforward_lut = &motor_feedforward_default_lut,
+    .encoder_inverted = false,
 };
 
 static MOTOR_CONTROLLER_t right_motor_controller = {
 	.encoder = &right_encoder,
 	.motor = &right_motor,
+    .feedforward_lut = &motor_feedforward_default_lut,
+    .encoder_inverted = false,
 };
 
 static DUAL_MOTOR_CONTROLLER_t dual = {

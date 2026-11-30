@@ -1,5 +1,10 @@
 #pragma once
 
+/* Safe at boot: waits for an explicit host START. Set to 0 for readiness test. */
+#ifndef APP_CHARACTERIZATION_MODE
+#define APP_CHARACTERIZATION_MODE 1
+#endif
+
 #define APP_STATUS_LED_PERIOD_MS 500U
 #define APP_CONTROL_PERIOD_MS    20U
 #define APP_PRINT_PERIOD_MS      100U
