@@ -1,6 +1,7 @@
 #include "board_config.h"
 #include "device_instances.h"
 #include "tb6612fng/tb6612fng_motor_driver.h"
+#include "motor_feedforward/motor_ff_lut.h"
 
 static LED_t status_led = {
 	.port = GPIOC,
@@ -49,7 +50,7 @@ static TIM_ENCODER_Config_t tim3_encoder_cfg = {
 	.channel_a_psc = TIM_ENCODER_IC_PSC_NONE,
 	.channel_b_psc = TIM_ENCODER_IC_PSC_NONE,
 
-	.channel_a_polarity = TIM_ENCODER_POLARITY_NORMAL,
+	.channel_a_polarity = TIM_ENCODER_POLARITY_INVERTED,
 	.channel_b_polarity = TIM_ENCODER_POLARITY_NORMAL
 };
 
@@ -180,7 +181,8 @@ static TB6612FNG_Channel_Config_t tb6612fng_cha = {
 
 	.pwm_pin = &pwma_pin,
 	.pwm_af = GPIO_AF6,
-	.pwm = &pwma_cfg
+	.pwm = &pwma_cfg,
+	.polarity = TB6612FNG_POLARITY_NORMAL
 };
 
 static TB6612FNG_Channel_Config_t tb6612fng_chb = {
@@ -189,7 +191,8 @@ static TB6612FNG_Channel_Config_t tb6612fng_chb = {
 
 	.pwm_pin = &pwmb_pin,
 	.pwm_af = GPIO_AF11,
-	.pwm = &pwmb_cfg
+	.pwm = &pwmb_cfg,
+	.polarity = TB6612FNG_POLARITY_INVERTED
 };
 
 static TB6612FNG_t tb6612fng = {
@@ -210,14 +213,28 @@ static DC_MOTOR_t right_motor = {
 	.driver_channel = TB6612FNG_CHB
 };
 
+static const MOTOR_FEEDFORWARD_LUT_t left_motor_ff_lut = {
+    .points = motor_ff_lut,
+    .count = (uint32_t)(sizeof(motor_ff_lut) / sizeof(motor_ff_lut[0])),
+    .first_reliable_index = 1U
+};
+
+static const MOTOR_FEEDFORWARD_LUT_t right_motor_ff_lut = {
+    .points = motor_ff_lut,
+    .count = (uint32_t)(sizeof(motor_ff_lut) / sizeof(motor_ff_lut[0])),
+    .first_reliable_index = 1U
+};
+
 static MOTOR_CONTROLLER_t left_motor_controller = {
 	.encoder = &left_encoder,
 	.motor = &left_motor,
+	.feedforward_lut = &left_motor_ff_lut,
 };
 
 static MOTOR_CONTROLLER_t right_motor_controller = {
 	.encoder = &right_encoder,
 	.motor = &right_motor,
+	.feedforward_lut = &right_motor_ff_lut,
 };
 
 static DUAL_MOTOR_CONTROLLER_t dual = {

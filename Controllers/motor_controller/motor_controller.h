@@ -23,6 +23,8 @@ typedef enum {
 typedef struct {
     DC_MOTOR_t *motor;
     ROTARY_ENCODER_t *encoder;
+    // Non-owning reference; assign at board/device configuration time.
+    const MOTOR_FEEDFORWARD_LUT_t *feedforward_lut;
     PID_t pid;
 
     float target_rpm;

@@ -20,6 +20,11 @@ typedef enum {
 	TB6612FNG_DIRECTION_CCW
 } TB6612FNG_Direction_t;
 
+typedef enum {
+    TB6612FNG_POLARITY_NORMAL = 0U,
+    TB6612FNG_POLARITY_INVERTED = 1U
+} TB6612FNG_Polarity_t;
+
 typedef struct {
 	GPIO_Pin_t *in1;
 	GPIO_Pin_t *in2;
@@ -27,6 +32,7 @@ typedef struct {
 	GPIO_Pin_t *pwm_pin;
 	GPIO_AF_t pwm_af;
 	TIM_PWM_Config_t *pwm;
+	TB6612FNG_Polarity_t polarity;
 } TB6612FNG_Channel_Config_t;
 
 typedef struct {

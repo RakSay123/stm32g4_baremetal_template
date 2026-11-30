@@ -137,21 +137,35 @@ TB6612FNG_Status_t tb6612fng_set_direction(TB6612FNG_t *tb6612fng, TB6612FNG_Cha
 {
 	TB6612FNG_Channel_Config_t *ch = tb6612fng_get_channel(tb6612fng, channel);
 	if (ch == NULL) return TB6612FNG_ERR;
+	if (ch->polarity != TB6612FNG_POLARITY_NORMAL && ch->polarity != TB6612FNG_POLARITY_INVERTED) return TB6612FNG_ERR;
+
+	GPIO_State_t in1;
+	GPIO_State_t in2;
 
 	switch (direction)
 	{
 		case TB6612FNG_DIRECTION_CW:
-			tb6612fng_set_inputs(ch, GPIO_HIGH, GPIO_LOW);
+			in1 = GPIO_HIGH;
+			in2 = GPIO_LOW;
 			break;
 
 		case TB6612FNG_DIRECTION_CCW:
-			tb6612fng_set_inputs(ch, GPIO_LOW, GPIO_HIGH);
+			in1 = GPIO_LOW;
+			in2 = GPIO_HIGH;
 			break;
 
 		default:
 			return TB6612FNG_ERR;
 	}
 
+	if (ch->polarity == TB6612FNG_POLARITY_INVERTED)
+	{
+		GPIO_State_t tmp = in1;
+		in1 = in2;
+		in2 = tmp;
+	}
+
+	tb6612fng_set_inputs(ch, in1, in2);
 	return TB6612FNG_OK;
 }
 

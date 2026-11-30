@@ -1,8 +1,6 @@
 /* PROVISIONAL open-loop feedforward LUT; validate before use. */
 #pragma once
-#include <stdint.h>
-
-typedef struct { float rpm; uint16_t pwm; } MotorFFPoint;
+#include "motor_feedforward.h"
 static const MotorFFPoint motor_ff_lut[38] = {
     { 8.57f, 75 },
     { 29.14f, 100 },
@@ -43,4 +41,3 @@ static const MotorFFPoint motor_ff_lut[38] = {
     { 464.05f, 975 },
     { 475.83f, 999 },
 };
-static const uint32_t motor_ff_lut_count = 38U;

@@ -1,15 +1,14 @@
 #include "motor_feedforward.h"
-#include "motor_ff_lut.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 
-
-#define MOTOR_FF_FIRST_RELIABLE_INDEX 1U
-
-MOTOR_FEEDFORWARD_Status_t motor_feedforward_get_pwm(float target_rpm, float *output_pwm)
+MOTOR_FEEDFORWARD_Status_t motor_feedforward_get_pwm(
+    const MOTOR_FEEDFORWARD_LUT_t *lut,
+    float target_rpm,
+    float *output_pwm)
 {
-    if (output_pwm == NULL || !isfinite(target_rpm) || target_rpm < 0.0f) return MOTOR_FEEDFORWARD_ERR;
+    if (lut == NULL || lut->points == NULL || output_pwm == NULL || !isfinite(target_rpm) || target_rpm < 0.0f) return MOTOR_FEEDFORWARD_ERR;
 
     if (target_rpm == 0.0f)
     {
@@ -17,25 +16,32 @@ MOTOR_FEEDFORWARD_Status_t motor_feedforward_get_pwm(float target_rpm, float *ou
         return MOTOR_FEEDFORWARD_OK;
     }
 
-    if (motor_ff_lut_count <= MOTOR_FF_FIRST_RELIABLE_INDEX) return MOTOR_FEEDFORWARD_ERR;
+    if (lut->count < 2U || lut->first_reliable_index >= lut->count - 1U) return MOTOR_FEEDFORWARD_ERR;
 
-    if (target_rpm < motor_ff_lut[MOTOR_FF_FIRST_RELIABLE_INDEX].rpm || target_rpm > motor_ff_lut[motor_ff_lut_count - 1U].rpm) return MOTOR_FEEDFORWARD_ERR;
+    const MotorFFPoint *points = lut->points;
+    const uint32_t first = lut->first_reliable_index;
+    const uint32_t last = lut->count - 1U;
 
-    if (target_rpm == motor_ff_lut[MOTOR_FF_FIRST_RELIABLE_INDEX].rpm)
+    for (uint32_t i = first; i <= last; ++i)
     {
-        *output_pwm = (float)motor_ff_lut[MOTOR_FF_FIRST_RELIABLE_INDEX].pwm;
+        if (!isfinite(points[i].rpm) || points[i].rpm <= 0.0f) return MOTOR_FEEDFORWARD_ERR;
+        if (i > first && points[i].rpm <= points[i - 1U].rpm) return MOTOR_FEEDFORWARD_ERR;
+    }
+
+    if (target_rpm < points[first].rpm || target_rpm > points[last].rpm) return MOTOR_FEEDFORWARD_ERR;
+
+    if (target_rpm == points[first].rpm)
+    {
+        *output_pwm = (float)points[first].pwm;
         return MOTOR_FEEDFORWARD_OK;
     }
 
-    for (uint32_t i = MOTOR_FF_FIRST_RELIABLE_INDEX + 1U; i < motor_ff_lut_count; ++i)
+    for (uint32_t i = first + 1U; i <= last; ++i)
     {
-        const float low_rpm  = motor_ff_lut[i - 1U].rpm;
-        const float high_rpm = motor_ff_lut[i].rpm;
-        if (!(high_rpm > low_rpm)) return MOTOR_FEEDFORWARD_ERR;
-        if (target_rpm <= high_rpm)
+        if (target_rpm <= points[i].rpm)
         {
-            const float fraction = (target_rpm - low_rpm) / (high_rpm - low_rpm);
-            *output_pwm = (float)motor_ff_lut[i - 1U].pwm + fraction * ((float)motor_ff_lut[i].pwm - (float)motor_ff_lut[i - 1U].pwm);
+            const float fraction = (target_rpm - points[i - 1U].rpm) / (points[i].rpm - points[i - 1U].rpm);
+            *output_pwm = (float)points[i - 1U].pwm + fraction * ((float)points[i].pwm - (float)points[i - 1U].pwm);
             return MOTOR_FEEDFORWARD_OK;
         }
     }

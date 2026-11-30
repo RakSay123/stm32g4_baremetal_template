@@ -29,7 +29,7 @@ MOTOR_CONTROLLER_Status_t motor_controller_set_rpm(MOTOR_CONTROLLER_t *controlle
     if (controller->feedforward_enabled)
     {
         float ignored;
-        if (motor_feedforward_get_pwm(target_rpm, &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+        if (motor_feedforward_get_pwm(controller->feedforward_lut, fabsf(target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
     }
 
     controller->target_rpm = target_rpm;
@@ -46,10 +46,12 @@ MOTOR_CONTROLLER_Status_t motor_controller_set_feedforward(MOTOR_CONTROLLER_t *c
 {
     if (controller == NULL) return MOTOR_CONTROLLER_ERR;
 
+    if (enabled && controller->feedforward_lut == NULL) return MOTOR_CONTROLLER_ERR;
+
     if (enabled && controller->target_rpm != 0.0f)
     {
         float ignored;
-        if (motor_feedforward_get_pwm(controller->target_rpm, &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+        if (motor_feedforward_get_pwm(controller->feedforward_lut, fabsf(controller->target_rpm), &ignored) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
     }
     if (controller->feedforward_enabled != enabled)
     {
@@ -88,7 +90,7 @@ MOTOR_CONTROLLER_Status_t motor_controller_update(MOTOR_CONTROLLER_t *controller
     const MOTOR_DRIVER_Direction_t direction = reverse ? MOTOR_DRIVER_REVERSE : MOTOR_DRIVER_FORWARD;
 
     float ff_pwm = 0.0f;
-    if (controller->feedforward_enabled && motor_feedforward_get_pwm(target_speed, &ff_pwm) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
+    if (controller->feedforward_enabled && motor_feedforward_get_pwm(controller->feedforward_lut, target_speed, &ff_pwm) != MOTOR_FEEDFORWARD_OK) return MOTOR_CONTROLLER_ERR;
 
     float combined_pwm = 0.0f;
     if (pid_update_with_bias(&controller->pid, &combined_pwm, target_speed, aligned_speed, dt_seconds, ff_pwm) != PID_OK) return MOTOR_CONTROLLER_ERR;
