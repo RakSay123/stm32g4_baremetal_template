@@ -38,14 +38,15 @@ static UART_Status_t uart_config_baud(const UART_Config_t *cfg)
 
 static UART_Status_t uart_enable(const UART_Config_t *cfg)
 {
-	if (cfg == NULL || cfg->USARTx == NULL) return UART_ERROR_NULL;
+    if (cfg == NULL || cfg->USARTx == NULL) return UART_ERROR_NULL;
 
-	USART_TypeDef *USARTx = cfg->USARTx;
+    USART_TypeDef *USARTx = cfg->USARTx;
 
-	USARTx->CR1 |= USART_CR1_TE | USART_CR1_RE;
-	USARTx->CR1 |= USART_CR1_UE;
+    USARTx->CR1 |= USART_CR1_FIFOEN;
+    USARTx->CR1 |= USART_CR1_TE | USART_CR1_RE;
+    USARTx->CR1 |= USART_CR1_UE;
 
-	return UART_OK;
+    return UART_OK;
 }
 
 UART_Status_t uart_init(const UART_Config_t *cfg)
