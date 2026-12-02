@@ -1,0 +1,19 @@
+{
+  "min_pwm": 100,
+  "max_pwm": 999,
+  "step": 25,
+  "duration_ms": 4000,
+  "settle_ms": 2500,
+  "repeats": 2,
+  "motors": [
+    "left",
+    "right"
+  ],
+  "directions": [
+    "forward",
+    "reverse"
+  ],
+  "left_forward_sign": 1,
+  "right_forward_sign": 1,
+  "max_observed_rpm": 750.0
+}

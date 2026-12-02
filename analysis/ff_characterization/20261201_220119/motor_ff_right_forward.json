@@ -1,0 +1,157 @@
+{
+  "motor": "right",
+  "physical_direction": "forward",
+  "source": "completed ascending-order fixed-PWM runs only",
+  "provisional": true,
+  "speed_unit": "RPM magnitude (positive in requested direction)",
+  "pwm_unit": "timer compare counts",
+  "min_reliable_rpm": 10.0,
+  "rejected_non_monotonic_or_stalled": 1,
+  "note": "No extrapolation; verify voltage, load, encoder sign and each point before integration.",
+  "points": [
+    {
+      "rpm": 18.19,
+      "pwm": 125
+    },
+    {
+      "rpm": 23.52,
+      "pwm": 150
+    },
+    {
+      "rpm": 51.74,
+      "pwm": 175
+    },
+    {
+      "rpm": 61.64,
+      "pwm": 200
+    },
+    {
+      "rpm": 72.55,
+      "pwm": 225
+    },
+    {
+      "rpm": 83.76,
+      "pwm": 250
+    },
+    {
+      "rpm": 93.9,
+      "pwm": 275
+    },
+    {
+      "rpm": 104.88,
+      "pwm": 300
+    },
+    {
+      "rpm": 115.83,
+      "pwm": 325
+    },
+    {
+      "rpm": 127.95,
+      "pwm": 350
+    },
+    {
+      "rpm": 139.29,
+      "pwm": 375
+    },
+    {
+      "rpm": 150.07,
+      "pwm": 400
+    },
+    {
+      "rpm": 161.57,
+      "pwm": 425
+    },
+    {
+      "rpm": 174.31,
+      "pwm": 450
+    },
+    {
+      "rpm": 183.88,
+      "pwm": 475
+    },
+    {
+      "rpm": 196.31,
+      "pwm": 500
+    },
+    {
+      "rpm": 208.22,
+      "pwm": 525
+    },
+    {
+      "rpm": 219.95,
+      "pwm": 550
+    },
+    {
+      "rpm": 231.79,
+      "pwm": 575
+    },
+    {
+      "rpm": 242.86,
+      "pwm": 600
+    },
+    {
+      "rpm": 257.17,
+      "pwm": 625
+    },
+    {
+      "rpm": 268.0,
+      "pwm": 650
+    },
+    {
+      "rpm": 276.5,
+      "pwm": 675
+    },
+    {
+      "rpm": 291.07,
+      "pwm": 700
+    },
+    {
+      "rpm": 300.1,
+      "pwm": 725
+    },
+    {
+      "rpm": 312.71,
+      "pwm": 750
+    },
+    {
+      "rpm": 324.45,
+      "pwm": 775
+    },
+    {
+      "rpm": 332.98,
+      "pwm": 800
+    },
+    {
+      "rpm": 351.62,
+      "pwm": 825
+    },
+    {
+      "rpm": 360.02,
+      "pwm": 850
+    },
+    {
+      "rpm": 367.74,
+      "pwm": 875
+    },
+    {
+      "rpm": 379.93,
+      "pwm": 900
+    },
+    {
+      "rpm": 398.26,
+      "pwm": 925
+    },
+    {
+      "rpm": 405.48,
+      "pwm": 950
+    },
+    {
+      "rpm": 422.29,
+      "pwm": 975
+    },
+    {
+      "rpm": 437.83,
+      "pwm": 999
+    }
+  ]
+}
