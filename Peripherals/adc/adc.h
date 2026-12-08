@@ -31,7 +31,6 @@ typedef enum {
 	ADC_SMP_CYC_92_POINT_5 = 5,
 	ADC_SMP_CYC_247_POINT_5 = 6,
 	ADC_SMP_CYC_640_POINT_5 = 7,
-
 } ADC_Sample_Cycles_t;
 
 typedef struct {
@@ -57,3 +56,5 @@ bool adc_poll(ADC_TypeDef *ADCx);
 ADC_Status_t adc_get_result(ADC_TypeDef *ADCx, uint16_t *result);
 
 ADC_Status_t adc_disable(ADC_TypeDef *ADCx);
+
+bool adc_sequence_complete(ADC_TypeDef *ADCx);

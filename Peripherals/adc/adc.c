@@ -194,7 +194,8 @@ static ADC_Status_t adc_configure_mode(ADC_TypeDef *ADCx)
     if (get_adc_common(ADCx) == NULL) return ADC_ERROR_INVALID_CONFIG;
     if (ADCx->CR & ADC_CR_ADEN) return ADC_ERROR_BUSY;
 
-    ADCx->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN   | ADC_CFGR_DMAEN   | ADC_CFGR_DMACFG  | ADC_CFGR_AUTDLY  | ADC_CFGR_OVRMOD  | ADC_CFGR_RES);
+    ADCx->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN  | ADC_CFGR_DMAEN  | ADC_CFGR_DMACFG | ADC_CFGR_AUTDLY | ADC_CFGR_OVRMOD | ADC_CFGR_RES);
+	ADCx->CFGR |= ADC_CFGR_AUTDLY;
 
     return ADC_OK;
 }
@@ -281,9 +282,9 @@ ADC_Status_t adc_get_result(ADC_TypeDef *ADCx, uint16_t *result)
 	if (ADCx == NULL || result == NULL) return ADC_ERROR_NULL;
 	if (get_adc_common(ADCx) == NULL) return ADC_ERROR_INVALID_CONFIG;
 	if (!(ADCx->CR & ADC_CR_ADEN)) return ADC_ERROR_BUSY;
+	if (ADCx->CFGR & ADC_CFGR_DMAEN) return ADC_ERROR_BUSY;
 	if (ADCx->ISR & ADC_ISR_OVR) return ADC_ERROR_OVERRUN;
 	if (!(ADCx->ISR & ADC_ISR_EOC)) return ADC_PENDING;
-	if (ADCx->CR & (ADC_CR_ADSTART | ADC_CR_JADSTART)) return ADC_ERROR_BUSY;
 
 	*result = (uint16_t)ADCx->DR;
 
@@ -318,4 +319,12 @@ ADC_Status_t adc_read(ADC_TypeDef *ADCx, uint16_t *result)
     while (!adc_poll(ADCx)) __NOP();
 
     return adc_get_result(ADCx, result);
+}
+
+bool adc_sequence_complete(ADC_TypeDef *ADCx)
+{
+    if (ADCx == NULL) return false;
+    if (get_adc_common(ADCx) == NULL) return false;
+
+    return (ADCx->ISR & ADC_ISR_EOS) != 0U;
 }

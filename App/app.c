@@ -1,9 +1,9 @@
+
 #include <stdint.h>
 #include <stdbool.h>
-#include <math.h>
+#include <stddef.h>
 
 #include "app.h"
-
 #include "app_config.h"
 #include "device_instances.h"
 
@@ -13,30 +13,39 @@
 #include "console/console.h"
 #include "led/led.h"
 
+#define ADC_TEST_CHANNEL_COUNT 3U
+
 static LED_t *led;
 static CONSOLE_t *console;
 
 static uint32_t previous_toggle_ms;
-static uint32_t previous_print_ms;
+static uint32_t previous_adc_ms;
 
 static bool adc_waiting = false;
-static uint32_t previous_adc_ms;
-static uint16_t latest_adc_code;
 static bool adc_result_valid = false;
+
+static uint16_t adc_results[ADC_TEST_CHANNEL_COUNT];
+static uint8_t adc_result_index = 0;
 
 static void app_update_status_led(uint32_t current_ms)
 {
-	if (current_ms - previous_toggle_ms < APP_STATUS_LED_PERIOD_MS) return;
-	previous_toggle_ms = current_ms;
+    if (current_ms - previous_toggle_ms
+        < APP_STATUS_LED_PERIOD_MS) return;
 
-	led_toggle(led);
+    previous_toggle_ms = current_ms;
+
+    led_toggle(led);
 }
 
 static void app_update_adc(uint32_t current_ms)
 {
+    // Start a new regular conversion sequence.
     if (!adc_waiting)
     {
-        if (current_ms - previous_adc_ms < APP_STATUS_PRINT_PERIOD_MS) return;
+        if (current_ms - previous_adc_ms
+            < APP_STATUS_PRINT_PERIOD_MS) return;
+
+        previous_adc_ms = current_ms;
 
         ADC_Status_t status = adc_start(ADC1);
 
@@ -46,60 +55,82 @@ static void app_update_adc(uint32_t current_ms)
             return;
         }
 
+        adc_result_index = 0;
         adc_waiting = true;
-        previous_adc_ms = current_ms;
+
         return;
     }
 
-    if (!adc_poll(ADC1)) return;
-
-    uint16_t adc_code;
-    ADC_Status_t status = adc_get_result(ADC1, &adc_code);
-
-    adc_waiting = false;
-
-    if (status != ADC_OK)
+    // Collect individual conversion results.
+    if (adc_result_index < ADC_TEST_CHANNEL_COUNT)
     {
-        console_println(console, "[APP] ADC result failed!");
-        return;
+        ADC_Status_t status = adc_get_result(
+            ADC1,
+            &adc_results[adc_result_index]
+        );
+
+        if (status == ADC_PENDING) return;
+
+        if (status != ADC_OK)
+        {
+            console_println(console, "[APP] ADC result failed!");
+            adc_waiting = false;
+            adc_result_valid = false;
+            return;
+        }
+
+        adc_result_index++;
     }
 
-    latest_adc_code = adc_code;
-    adc_result_valid = true;
+    // Publish the buffer only after the entire sequence completes.
+    if (adc_result_index == ADC_TEST_CHANNEL_COUNT
+        && adc_sequence_complete(ADC1))
+    {
+        adc_waiting = false;
+        adc_result_valid = true;
+    }
 }
 
 static float app_get_adc_voltage(uint16_t adc_code)
 {
-	float voltage = ((float)adc_code / ADC_MAX_CODE) * ADC_VREF_VOLTAGE;
-	return voltage;
+    return ((float)adc_code / ADC_MAX_CODE) * ADC_VREF_VOLTAGE;
 }
 
-static void app_update_print(uint32_t current_ms)
+static void app_update_print(void)
 {
-    (void)current_ms;
-
     if (!adc_result_valid) return;
 
     adc_result_valid = false;
 
-    float voltage = app_get_adc_voltage(latest_adc_code);
+    for (size_t i = 0; i < ADC_TEST_CHANNEL_COUNT; i++)
+    {
+        console_print(console, "[ADC] Rank ");
+        console_print_int(console, (int32_t)(i + 1U));
 
-    console_print(console, "[APP] ADC Code: ");
-    console_print_int(console, latest_adc_code);
+        console_print(console, " | Code: ");
+        console_print_int(console, adc_results[i]);
 
-    console_print(console, " | Voltage: ");
-    console_print_float(console, voltage, 3);
-    console_println(console, " V");
+        console_print(console, " | Voltage: ");
+        console_print_float(
+            console,
+            app_get_adc_voltage(adc_results[i]),
+            3
+        );
+
+        console_println(console, " V");
+    }
+
+    console_println(console, "");
 }
 
 static void app_update_console_input(void)
 {
     char character;
 
-    CONSOLE_Status_t status = console_read_char(console, &character);
+    CONSOLE_Status_t status =
+        console_read_char(console, &character);
 
-    if (status == CONSOLE_NO_DATA)
-        return;
+    if (status == CONSOLE_NO_DATA) return;
 
     if (status != CONSOLE_OK)
     {
@@ -115,13 +146,15 @@ static void app_update_console_input(void)
 
         case 'a':
             console_println(console, "[APP] ADC reading requested.");
-
-            // We'll hook this into your ADC state machine later.
             break;
 
         case 'l':
             led_toggle(led);
             console_println(console, "[APP] LED toggled!");
+            break;
+
+        case '\r':
+        case '\n':
             break;
 
         default:
@@ -132,18 +165,20 @@ static void app_update_console_input(void)
 
 void app_init(void)
 {
-	led = board_get_status_led();
-	console = board_get_console();
+    led = board_get_status_led();
+    console = board_get_console();
 
-	console_println(console, "\r\n------------ ADC_TEST ------------");
+    console_println(console,
+        "\r\n------------ MULTICHANNEL_ADC_TEST ------------");
 
-	uint32_t current_ms = systick_get_ms();
-	previous_toggle_ms = current_ms;
-	previous_print_ms = current_ms;
-	previous_adc_ms = current_ms;
+    uint32_t current_ms = systick_get_ms();
 
-	adc_waiting = false;
-	adc_result_valid = false;
+    previous_toggle_ms = current_ms;
+    previous_adc_ms = current_ms;
+
+    adc_waiting = false;
+    adc_result_valid = false;
+    adc_result_index = 0;
 }
 
 void app_update(void)
@@ -152,7 +187,7 @@ void app_update(void)
 
     app_update_status_led(current_ms);
     app_update_adc(current_ms);
-    app_update_print(current_ms);
+    app_update_print();
 
     app_update_console_input();
 
