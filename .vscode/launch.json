@@ -33,7 +33,7 @@
             "svdFile": "${workspaceFolder}/DebugResources/stm32g4_svd/STM32G4_svd_V3.0/STM32G474.svd",
 
             "liveWatch": {
-                "enabled": false,
+                "enabled": true,
                 "samplesPerSecond": 4
             },
 

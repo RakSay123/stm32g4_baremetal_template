@@ -154,17 +154,13 @@ UART_Status_t uart_read_byte(USART_TypeDef *USARTx, uint8_t *data)
 
     uint32_t isr = USARTx->ISR;
 
-    if (isr & USART_ISR_ORE)
-    {
-        USARTx->ICR = USART_ICR_ORECF;
-        return UART_ERROR_HARDWARE;
-    }
+    const uint32_t error_mask = USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE;
 
-    if (isr & (USART_ISR_FE | USART_ISR_NE | USART_ISR_PE))
+    if (isr & error_mask)
     {
-        (void)USARTx->RDR;
+        if (isr & USART_ISR_RXNE_RXFNE) (void)USARTx->RDR;
 
-        USARTx->ICR = USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
+        USARTx->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
 
         return UART_ERROR_HARDWARE;
     }

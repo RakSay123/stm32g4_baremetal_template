@@ -113,7 +113,7 @@ GPIO_Status_t gpio_init(GPIO_Config_t *cfg)
 
 GPIO_Status_t gpio_write(GPIO_Pin_t *gpio, GPIO_State_t state)
 {
-	if (gpio == NULL || state > GPIO_HIGH) return GPIO_ERR;
+	if (gpio == NULL || gpio->port == NULL || (unsigned)state > GPIO_HIGH) return GPIO_ERR;
 
 	if (state == GPIO_HIGH) gpio->port->BSRR = (1U << gpio->pin);
 	else if (state == GPIO_LOW) gpio->port->BSRR = (1U << (gpio->pin + 16));

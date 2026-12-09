@@ -24,7 +24,7 @@ CONSOLE_Status_t console_init(CONSOLE_t *console)
 		.mode = GPIO_MODE_AF,
 		.otype = GPIO_PUSH_PULL,
 		.speed = GPIO_SPEED_HIGH,
-		.pull = GPIO_NO_PULL,
+		.pull = GPIO_PULL_UP,
 		.alternate = console->rx->alt
 	};
 

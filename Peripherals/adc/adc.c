@@ -38,6 +38,9 @@ static ADC_Status_t adc_configure_clock(const ADC_Config_t *cfg)
 	ADC_Common_TypeDef *common = get_adc_common(cfg->instance);
 	if (common == NULL) return ADC_ERROR_INVALID_CONFIG;
 
+	uint32_t current_mode = (common->CCR & ADC_CCR_CKMODE) >> ADC_CCR_CKMODE_Pos;
+	if (current_mode == (uint32_t)cfg->clk_mode) return ADC_OK;
+
 	uint32_t busy_mask = ADC_CR_ADEN | ADC_CR_ADDIS | ADC_CR_ADSTART | ADC_CR_JADSTART | ADC_CR_ADSTP | ADC_CR_ADCAL;
 
 	if (common == ADC12_COMMON)
@@ -194,7 +197,7 @@ static ADC_Status_t adc_configure_mode(ADC_TypeDef *ADCx)
     if (get_adc_common(ADCx) == NULL) return ADC_ERROR_INVALID_CONFIG;
     if (ADCx->CR & ADC_CR_ADEN) return ADC_ERROR_BUSY;
 
-    ADCx->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN  | ADC_CFGR_DMAEN  | ADC_CFGR_DMACFG | ADC_CFGR_AUTDLY | ADC_CFGR_OVRMOD | ADC_CFGR_RES);
+	ADCx->CFGR &= ~(ADC_CFGR_CONT | ADC_CFGR_EXTEN  | ADC_CFGR_DMAEN  | ADC_CFGR_DMACFG | ADC_CFGR_AUTDLY | ADC_CFGR_OVRMOD | ADC_CFGR_RES | ADC_CFGR_DISCEN);
 	ADCx->CFGR |= ADC_CFGR_AUTDLY;
 
     return ADC_OK;
