@@ -7,16 +7,10 @@
 #include "device_instances.h"
 
 #include "systick/systick.h"
-#include "adc/adc.h"
-#include "gpio/gpio.h"
 
 #include "console/console.h"
 #include "led/led.h"
 #include "ir_reflectance/ir_reflectance.h"
-
-/* =========================================================
- * Device Instances
- * ========================================================= */
 
 static LED_t *led;
 static CONSOLE_t *console;
@@ -24,97 +18,45 @@ static IR_Array_t *ir_array;
 
 static bool app_ready = false;
 
-/* =========================================================
- * Runtime State
- * ========================================================= */
-
 static uint32_t previous_toggle_ms;
-static uint32_t previous_adc_ms;
+static uint32_t previous_frame_ms;
+static uint32_t previous_print_ms;
 
-/* ADC state */
-static bool adc_waiting = false;
-static bool adc_result_valid = false;
-static bool adc_sample_available = false;
-
-static uint16_t latest_adc_code = 0U;
-
-/* Emitter state */
-static bool emitter_enabled = false;
-static bool emitter_change_pending = false;
-static bool requested_emitter_state = false;
-
-/* Console state */
-static bool telemetry_enabled = false;
-static uint32_t uart_rx_errors = 0U;
-
-/* Status LED state */
 static bool heartbeat_enabled = true;
+static bool telemetry_enabled = false;
 
-/* =========================================================
- * Hardware and Conversion Helpers
- * ========================================================= */
+static bool acquisition_enabled = false;
+static bool acquisition_active = false;
 
-static float app_get_adc_voltage(uint16_t adc_code)
-{
-    return ((float)adc_code / ADC_MAX_CODE)
-           * ADC_VREF_VOLTAGE;
-}
+static bool sample_available = false;
+
+static IR_Reading_t latest_readings[IR_MAX_RECEIVERS];
+static bool sensor_available[IR_MAX_RECEIVERS];
+
+static uint32_t latest_sequence_number;
+static uint32_t latest_timestamp_ms;
+
+static uint32_t uart_rx_errors = 0U;
 
 static void app_update_status_led(uint32_t current_ms)
 {
     if (!heartbeat_enabled) return;
 
-    if (current_ms - previous_toggle_ms <
-        APP_STATUS_LED_PERIOD_MS) return;
+    if (current_ms - previous_toggle_ms < APP_STATUS_LED_PERIOD_MS) return;
 
     previous_toggle_ms = current_ms;
 
     led_toggle(led);
 }
 
-static bool app_set_emitter(bool enabled)
-{
-    const IR_Emitter_Config_t *emitter =
-        &ir_array->cfg->emitters[0];
-
-    GPIO_Pin_t gpio = emitter->gpio;
-
-    GPIO_State_t state =
-        (enabled == emitter->active_high)
-        ? GPIO_HIGH
-        : GPIO_LOW;
-
-    if (gpio_write(&gpio, state) != GPIO_OK)
-    {
-        console_println(console, "[ERR] Emitter GPIO");
-        return false;
-    }
-
-    emitter_enabled = enabled;
-
-    console_println(console,
-        enabled ? "[OK] Emitter ON"
-                : "[OK] Emitter OFF");
-
-    return true;
-}
-
-/* =========================================================
- * Console Formatting
- * ========================================================= */
-
 static void app_print_banner(void)
 {
     console_println(console, "");
+    console_println(console, "========================================");
 
-    console_println(console,
-        "========================================");
+    console_println(console, "  STM32G474 | IR ARRAY TEST");
 
-    console_println(console,
-        "  STM32G474 | IR REFLECTANCE TEST");
-
-    console_println(console,
-        "========================================");
+    console_println(console, "========================================");
 
     console_println(console, "");
 }
@@ -125,18 +67,60 @@ static void app_print_help(void)
     console_println(console, "COMMANDS");
     console_println(console, "----------------------------------------");
 
-    console_println(console, "  e  Enable emitter");
-    console_println(console, "  d  Disable emitter");
-    console_println(console, "  l  Toggle status LED");
-    console_println(console, "  b  Toggle LED heartbeat");
-    console_println(console, "  s  Display sensor status");
+    console_println(console, "  e  Enable IR acquisition");
+    console_println(console, "  d  Disable IR acquisition");
+    console_println(console, "  s  Display sensor readings");
     console_println(console, "  p  Enable telemetry");
     console_println(console, "  q  Disable telemetry");
+    console_println(console, "  l  Toggle status LED");
+    console_println(console, "  b  Toggle heartbeat");
     console_println(console, "  r  Display UART RX errors");
     console_println(console, "  h  Display help");
 
     console_println(console, "----------------------------------------");
+
     console_println(console, "");
+}
+
+static void app_print_reading(uint8_t sensor_index)
+{
+    const IR_Reading_t *reading = &latest_readings[sensor_index];
+
+    console_print(console, "[IR] S");
+    console_print_uint(console, sensor_index);
+
+    console_print(console, " | OFF: ");
+    console_print_uint(console, reading->ambient_adc);
+
+    console_print(console, " | ON: ");
+    console_print_uint(console, reading->illuminated_adc);
+
+    console_print(console, " | Signal: ");
+    console_print_int(console, reading->signal);
+
+    console_println(console, "");
+}
+
+static void app_print_frame(void)
+{
+    if (!sample_available)
+    {
+        console_println(console, "[IR] No completed frame");
+        return;
+    }
+
+    console_print(console, "[FRAME] ");
+    console_print_uint(console, latest_sequence_number);
+
+    console_print(console, " | Time: ");
+    console_print_uint(console, latest_timestamp_ms);
+
+    console_println(console, " ms");
+
+    for (uint8_t i = 0U; i < IR_MAX_RECEIVERS; i++)
+    {
+        if (sensor_available[i]) app_print_reading(i);
+    }
 }
 
 static void app_print_sensor_status(void)
@@ -145,202 +129,127 @@ static void app_print_sensor_status(void)
     console_println(console, "SENSOR STATUS");
     console_println(console, "----------------------------------------");
 
-    console_print(console, "  Emitter   : ");
-    console_println(console,
-        emitter_enabled ? "ON" : "OFF");
+    console_print(console, "  Acquisition: ");
+    console_println(console, acquisition_enabled ? "ON" : "OFF");
 
-    console_print(console, "  Telemetry : ");
-    console_println(console,
-        telemetry_enabled ? "ON" : "OFF");
+    console_print(console, "  ADC groups : ");
+    console_print_uint( console, ir_array->cfg->adc_group_count);
+    console_println(console, "");
 
-    if (emitter_change_pending)
-    {
-        console_print(console, "  Requested : ");
-        console_println(console,
-            requested_emitter_state ? "ON" : "OFF");
-    }
+    console_print(console, "  Emitters   : ");
+    console_print_uint(console, ir_array->cfg->emitter_count);
+    console_println(console, "");
 
-    if (adc_sample_available)
-    {
-        console_print(console, "  ADC       : ");
-        console_print_uint(console, latest_adc_code);
-        console_print(console, " / ");
-        console_print_uint(console, ADC_MAX_CODE);
-        console_println(console, "");
+    console_print(console, "  Telemetry  : ");
+    console_println(console, telemetry_enabled ? "ON" : "OFF");
 
-        console_print(console, "  Voltage   : ");
-
-        console_print_float(
-            console,
-            app_get_adc_voltage(latest_adc_code),
-            3U
-        );
-
-        console_println(console, " V");
-    }
-    else
-    {
-        console_println(console,
-            "  ADC       : Waiting for sample");
-    }
-
-    console_print(console, "  RX errors : ");
+    console_print(console, "  RX errors  : ");
     console_print_uint(console, uart_rx_errors);
     console_println(console, "");
 
+    console_print(console, "  IR error   : ");
+    console_print_uint(console, ir_array->last_error);
+    console_println(console, "");
+
+    app_print_frame();
+
     console_println(console, "----------------------------------------");
+
     console_println(console, "");
 }
 
-/* =========================================================
- * Sensor Acquisition
- * ========================================================= */
-
-static void app_update_adc(uint32_t current_ms)
+static void app_handle_ir_error(IR_Status_t status)
 {
-    ADC_TypeDef *ADCx =
-        ir_array->cfg->adc_groups[0].instance;
+    acquisition_enabled = false;
+    acquisition_active = false;
+    sample_available = false;
 
-    if (!adc_waiting)
+    console_print(console, "[ERR] IR acquisition failed: ");
+    console_print_uint(console, (uint32_t)status);
+    console_println(console, "");
+}
+
+static void app_collect_ir_frame(void)
+{
+    for (uint8_t i = 0U; i < IR_MAX_RECEIVERS; i++)
     {
-        if (current_ms - previous_adc_ms <
-            APP_STATUS_PRINT_PERIOD_MS) return;
+        IR_Status_t status = ir_array_get_reading(ir_array, i, &latest_readings[i]);
 
-        previous_adc_ms = current_ms;
+        sensor_available[i] = (status == IR_OK);
+    }
 
-        ADC_Status_t status = adc_start(ADCx);
+    latest_sequence_number = ir_array->sequence_number;
+    latest_timestamp_ms = ir_array->timestamp_ms;
 
-        if (status != ADC_OK)
+    sample_available = true;
+}
+
+static void app_update_ir(uint32_t current_ms)
+{
+    if (acquisition_active)
+    {
+        IR_Status_t status = ir_array_update(ir_array, current_ms);
+        if (status == IR_PENDING) return;
+
+        if (status != IR_OK)
         {
-            adc_sample_available = false;
-
-            console_println(console,
-                "[ERR] ADC start failed");
-
+            app_handle_ir_error(status);
             return;
         }
 
-        adc_waiting = true;
+        if (ir_array_data_ready(ir_array))
+        {
+            app_collect_ir_frame();
+            acquisition_active = false;
+        }
 
         return;
     }
 
-    ADC_Status_t status =
-        adc_get_result(ADCx, &latest_adc_code);
+    if (!acquisition_enabled) return;
+    if (current_ms - previous_frame_ms < APP_IR_FRAME_PERIOD_MS) return;
+ 
+    previous_frame_ms = current_ms;
 
-    if (status == ADC_PENDING) return;
+    IR_Status_t status = ir_array_start(ir_array, current_ms);
 
-    adc_waiting = false;
-
-    if (status != ADC_OK)
+    if (status != IR_OK)
     {
-        adc_sample_available = false;
-
-        console_println(console,
-            "[ERR] ADC result failed");
-
+        app_handle_ir_error(status);
         return;
     }
 
-    adc_result_valid = true;
-    adc_sample_available = true;
+    acquisition_active = true;
 }
 
-static void app_update_print(void)
+static void app_update_telemetry(uint32_t current_ms)
 {
-    if (!adc_result_valid) return;
+    if (!telemetry_enabled || !sample_available || !acquisition_enabled) return;
+    if (current_ms - previous_print_ms < APP_STATUS_PRINT_PERIOD_MS) return;
 
-    adc_result_valid = false;
+    previous_print_ms = current_ms;
 
-    if (!telemetry_enabled) return;
-
-    console_print(console, "[IR] ");
-
-    console_print(console,
-        emitter_enabled ? "ON " : "OFF");
-
-    console_print(console, " | ADC: ");
-    console_print_uint(console, latest_adc_code);
-
-    console_print(console, " | Voltage: ");
-
-    console_print_float(
-        console,
-        app_get_adc_voltage(latest_adc_code),
-        3U
-    );
-
-    console_println(console, " V");
+    app_print_frame();
 }
-
-static void app_update_emitter(void)
-{
-    if (!emitter_change_pending) return;
-    if (adc_waiting) return;
-
-    emitter_change_pending = false;
-
-    if (requested_emitter_state == emitter_enabled)
-    {
-        console_println(console,
-            emitter_enabled
-            ? "[OK] Emitter already ON"
-            : "[OK] Emitter already OFF");
-
-        return;
-    }
-
-    if (!app_set_emitter(requested_emitter_state))
-        return;
-
-    /* Invalidate samples from the previous emitter state. */
-
-    adc_sample_available = false;
-    adc_result_valid = false;
-
-    /* Delay the next scheduled conversion. */
-
-    previous_adc_ms = systick_get_ms();
-}
-
-/* =========================================================
- * Command Processing
- * ========================================================= */
 
 static void app_handle_command(char character)
 {
     switch (character)
     {
         case 'e':
-            requested_emitter_state = true;
-            emitter_change_pending = true;
+            if (ir_array->state == IR_STATE_ERROR)
+            {
+                console_println(console, "[ERR] IR fault latched; reset required");
+                break;
+            }
+
+            acquisition_enabled = true;
+            console_println(console, "[OK] IR acquisition enabled");
             break;
 
         case 'd':
-            requested_emitter_state = false;
-            emitter_change_pending = true;
-            break;
-
-        case 'l':
-            heartbeat_enabled = false;
-
-            led_toggle(led);
-
-            console_println(console,
-                "[OK] LED toggled (heartbeat OFF)");
-
-            break;
-
-        case 'b':
-            heartbeat_enabled = !heartbeat_enabled;
-
-            previous_toggle_ms = systick_get_ms();
-
-            console_println(console,
-                heartbeat_enabled
-                ? "[OK] Heartbeat ON"
-                : "[OK] Heartbeat OFF");
-
+            acquisition_enabled = false;
+            console_println(console, acquisition_active ? "[OK] Stopping after current frame" : "[OK] IR acquisition disabled");
             break;
 
         case 's':
@@ -349,18 +258,24 @@ static void app_handle_command(char character)
 
         case 'p':
             telemetry_enabled = true;
-
-            console_println(console,
-                "[OK] Telemetry enabled");
-
+            console_println(console, "[OK] Telemetry enabled");
             break;
 
         case 'q':
             telemetry_enabled = false;
+            console_println(console, "[OK] Telemetry disabled");
+            break;
 
-            console_println(console,
-                "[OK] Telemetry disabled");
+        case 'l':
+            heartbeat_enabled = false;
+            led_toggle(led);
+            console_println(console, "[OK] LED toggled (heartbeat OFF)");
+            break;
 
+        case 'b':
+            heartbeat_enabled = !heartbeat_enabled;
+            previous_toggle_ms = systick_get_ms();
+            console_println(console, heartbeat_enabled ? "[OK] Heartbeat ON" : "[OK] Heartbeat OFF");
             break;
 
         case 'r':
@@ -374,26 +289,19 @@ static void app_handle_command(char character)
             break;
 
         default:
-            console_println(console,
-                "[ERR] Unknown command. Type h for help.");
-
+            console_println(console, "[ERR] Unknown command. Type h for help.");
             break;
     }
 }
 
 static void app_process_rx(void)
 {
-    for (uint32_t i = 0U;
-         i < APP_RX_BYTES_PER_UPDATE;
-         i++)
+    for (uint32_t i = 0U; i < APP_RX_BYTES_PER_UPDATE; i++)
     {
         char character;
 
-        CONSOLE_Status_t status =
-            console_read_char(console, &character);
-
-        if (status == CONSOLE_NO_DATA)
-            return;
+        CONSOLE_Status_t status = console_read_char(console, &character);
+        if (status == CONSOLE_NO_DATA) return;
 
         if (status != CONSOLE_OK)
         {
@@ -401,28 +309,15 @@ static void app_process_rx(void)
             return;
         }
 
-        /* Ignore non-printable characters. */
+        if ((uint8_t)character < 32U || (uint8_t)character > 126U) continue;
 
-        if ((uint8_t)character < 32U ||
-            (uint8_t)character > 126U)
-        {
-            continue;
-        }
-
-        char command_line[] = {
-            ' ', '>', ' ', character,
-            '\r', '\n', '\0'
-        };
+        char command_line[] = { ' ', '>', ' ', character, '\r', '\n', '\0' };
 
         console_print(console, command_line);
 
         app_handle_command(character);
     }
 }
-
-/* =========================================================
- * Application Interface
- * ========================================================= */
 
 void app_init(void)
 {
@@ -438,25 +333,9 @@ void app_init(void)
 
     app_print_banner();
 
-    if (led == NULL ||
-        ir_array == NULL ||
-        !ir_array->initialized ||
-        ir_array->cfg == NULL)
+    if (led == NULL || ir_array == NULL || !ir_array->initialized || ir_array->cfg == NULL)
     {
-        console_println(console,
-            "[ERR] Application initialization failed");
-
-        return;
-    }
-
-    /* This application supports one emitter and receiver. */
-
-    if (ir_array->cfg->emitter_count != 1U ||
-        ir_array->cfg->adc_group_count != 1U ||
-        ir_array->cfg->adc_groups[0].receiver_count != 1U)
-    {
-        console_println(console,
-            "[ERR] Unsupported IR test configuration");
+        console_println(console, "[ERR] Application initialization failed");
 
         return;
     }
@@ -464,32 +343,40 @@ void app_init(void)
     uint32_t current_ms = systick_get_ms();
 
     previous_toggle_ms = current_ms;
-    previous_adc_ms = current_ms;
+    previous_frame_ms = current_ms;
+    previous_print_ms = current_ms;
 
-    adc_waiting = false;
-    adc_result_valid = false;
-    adc_sample_available = false;
-
-    latest_adc_code = 0U;
-
-    emitter_enabled = false;
-    emitter_change_pending = false;
-    requested_emitter_state = false;
-
-    telemetry_enabled = false;
     heartbeat_enabled = true;
+    telemetry_enabled = false;
+
+    acquisition_enabled = false;
+    acquisition_active = false;
+
+    sample_available = false;
+
+    latest_sequence_number = 0U;
+    latest_timestamp_ms = 0U;
 
     uart_rx_errors = 0U;
 
-    /* Explicitly establish the initial emitter state. */
-
-    if (!app_set_emitter(false)) return;
-
-    previous_adc_ms = systick_get_ms();
+    for (uint8_t i = 0U; i < IR_MAX_RECEIVERS; i++)
+    {
+        latest_readings[i] = (IR_Reading_t){0};
+        sensor_available[i] = false;
+    }
 
     app_ready = true;
 
     console_println(console, "[OK] IR array initialized");
+
+    console_print(console, "[OK] ADC groups: ");
+    console_print_uint(console, ir_array->cfg->adc_group_count);
+    console_println(console, "");
+
+    console_print(console, "[OK] Emitter groups: ");
+    console_print_uint(console, ir_array->cfg->emitter_count);
+    console_println(console, "");
+
     console_println(console, "[OK] Console ready");
     console_println(console, "");
     console_println(console, "Type h for commands.");
@@ -502,25 +389,15 @@ void app_update(void)
     {
         app_process_rx();
 
-        app_update_emitter();
-
         uint32_t current_ms = systick_get_ms();
 
         app_update_status_led(current_ms);
-
-        app_update_adc(current_ms);
-        app_update_print();
+        app_update_ir(current_ms);
+        app_update_telemetry(current_ms);
     }
-
-    /* Service TX even if application initialization failed. */
 
     if (console != NULL)
     {
-        for (uint32_t i = 0U;
-             i < APP_TX_SERVICE_CALLS;
-             i++)
-        {
-            console_process(console);
-        }
+        for (uint32_t i = 0U; i < APP_TX_SERVICE_CALLS; i++) console_process(console);
     }
 }

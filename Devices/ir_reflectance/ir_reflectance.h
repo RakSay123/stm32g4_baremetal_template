@@ -63,6 +63,7 @@ typedef struct {
     uint8_t emitter_count;
 
     uint32_t settling_time_ms;
+    uint32_t acquisition_timeout_ms;
 } IR_Array_Config_t;
 
 typedef struct {
@@ -88,6 +89,11 @@ typedef struct {
 
     uint8_t active_emitter_group;
     uint32_t state_start_ms;
+    
+    uint32_t sequence_number;
+    uint32_t timestamp_ms;
+    
+    IR_Status_t last_error;
 
     bool initialized;
     bool data_ready;
