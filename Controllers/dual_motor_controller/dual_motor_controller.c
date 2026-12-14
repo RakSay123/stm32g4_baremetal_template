@@ -2,7 +2,7 @@
 
 DUAL_MOTOR_CONTROLLER_Status_t dual_motor_controller_init(DUAL_MOTOR_CONTROLLER_t *dual, MOTOR_CONTROLLER_t *left, MOTOR_CONTROLLER_t *right)
 {
-	if (dual == NULL || dual->left == NULL || dual->right == NULL) return DUAL_MOTOR_CONTROLLER_ERR;
+	if (dual == NULL || left == NULL || right == NULL) return DUAL_MOTOR_CONTROLLER_ERR;
 
 	dual->left = left;
 	dual->right = right;

@@ -5,6 +5,7 @@
 #include "app.h"
 #include "app_config.h"
 #include "device_instances.h"
+#include "drive_test.h"
 
 #include "systick/systick.h"
 
@@ -75,6 +76,7 @@ static void app_print_help(void)
     console_println(console, "  l  Toggle status LED");
     console_println(console, "  b  Toggle heartbeat");
     console_println(console, "  r  Display UART RX errors");
+    console_println(console, "  g  Drive commands");
     console_println(console, "  h  Display help");
 
     console_println(console, "----------------------------------------");
@@ -289,6 +291,7 @@ static void app_handle_command(char character)
             break;
 
         default:
+            if (drive_test_command(character)) break;
             console_println(console, "[ERR] Unknown command. Type h for help.");
             break;
     }
@@ -365,6 +368,8 @@ void app_init(void)
         sensor_available[i] = false;
     }
 
+    drive_test_init(console, board_get_drive(), board_get_motor_power_pin());
+
     app_ready = true;
 
     console_println(console, "[OK] IR array initialized");
@@ -394,6 +399,7 @@ void app_update(void)
         app_update_status_led(current_ms);
         app_update_ir(current_ms);
         app_update_telemetry(current_ms);
+        drive_test_update(current_ms);
     }
 
     if (console != NULL)
